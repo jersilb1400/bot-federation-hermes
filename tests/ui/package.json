@@ -1,0 +1,18 @@
+{
+  "name": "bot-federation-ui-tests",
+  "private": true,
+  "type": "module",
+  "description": "Real-plugin Playwright gate and render harness for the Bot Federation desktop plugin.",
+  "scripts": {
+    "harness": "node render-harness.mjs",
+    "build": "node build-harness.mjs",
+    "test": "playwright test",
+    "test:mockup": "playwright test --config playwright.mockup.config.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

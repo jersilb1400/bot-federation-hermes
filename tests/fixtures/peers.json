@@ -1,0 +1,30 @@
+{
+  "peers": [
+    {
+      "federation_id": "fed_v2yhagox36vzvbpg6pclv4d3ky",
+      "status": "active",
+      "peer": {
+        "bot_id": "bot_hhsw4lhgpjzrdxsggckbkg32ai",
+        "account_id": "acct_waa2wvnome42",
+        "org_id": "org_o2zjrbjch4o4tgux56vx33c3j4"
+      },
+      "may_use": ["chat.send", "chat.receive"],
+      "peer_may_use": ["chat.send", "chat.receive"],
+      "safety_number": "cfde-oyda-litl-3mn7-nfgj-kwai-mcx4-apyp",
+      "has_session": true
+    },
+    {
+      "federation_id": "fed_yoj2dlwui3zopvzw4dnby4hk2a",
+      "status": "active",
+      "peer": {
+        "bot_id": "bot_oczhxv3dnmzcgbm5qfuw4q6bum",
+        "account_id": "acct_he36qjaxfw2p",
+        "org_id": "org_gxag4ll5bo3zwmahvww6orjzt4"
+      },
+      "may_use": ["chat.send", "chat.receive"],
+      "peer_may_use": ["chat.send", "chat.receive"],
+      "safety_number": "j5do-dfol-qrkq-wkjq-yojj-dtc2-jmrx-mcvz",
+      "has_session": true
+    }
+  ]
+}

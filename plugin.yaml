@@ -1,0 +1,27 @@
+name: bot-federation
+label: Bot Federation
+version: 0.1.1
+description: >-
+  Connect this Hermes to another Hermes, or another bot you trust, through a
+  Bot Federation Bridge. Adds the Bot Federation page, a status-bar chip, and
+  three agent tools for listing connections, sending a message, and reading
+  the local inbox cache. Pilot release: invite, accept, and revoke are
+  page-only human actions, and no billing is wired.
+author: Jeremy Silbernagel / Trinity One Software
+license: MIT
+# Bot Federation's public landing page. This plugin has no public repository
+# yet, so there is deliberately no GitHub homepage claim here.
+homepage: https://bot-federation-relay.jeremy-caf.workers.dev
+requires_hermes: ">=0.23.0"
+manifest_version: 2
+kind: standalone
+tags: [federation, bridge, hermes, bots, pilot]
+provides_tools:
+  - federation_connections
+  - federation_send
+  - federation_inbox
+# This plugin registers tools only. It does not override built-in tools, run
+# host-owned LLM calls, or act on chat platforms, so it declares no host
+# capabilities and needs no capability consent.
+capabilities: []
+requires_env: []

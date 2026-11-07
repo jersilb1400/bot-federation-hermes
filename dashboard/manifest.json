@@ -1,0 +1,9 @@
+{
+  "name": "bot-federation",
+  "label": "Bot Federation",
+  "description": "Connect Hermes to Hermes, or another bot you trust, through a Bot Federation Bridge. Pilot; invite, accept, and revoke are page-only human actions, and no billing is wired.",
+  "icon": "Link",
+  "version": "0.1.1",
+  "api": "plugin_api.py",
+  "tab": { "hidden": true }
+}

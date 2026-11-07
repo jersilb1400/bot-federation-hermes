@@ -1,0 +1,5 @@
+node_modules/
+.harness/
+artifacts/test-results/
+artifacts/mockup-results/
+artifacts/real-harness/

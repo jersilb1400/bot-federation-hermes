@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+tests/ui/node_modules/
+tests/ui/.harness/
+tests/ui/test-results/
+tests/ui/artifacts/
+.DS_Store

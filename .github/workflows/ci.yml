@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile Python files
+        run: python -m py_compile __init__.py tools.py dashboard/*.py tests/*.py
+
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check fastapi pydantic httpx
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+  node:
+    name: Node checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax-check the desktop plugin
+        run: node --check desktop/plugin.js
+
+      - name: Run the render harness
+        run: node tests/ui/render-harness.mjs
+
+  packaging:
+    name: Packaging checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install manifest parser
+        run: python -m pip install --disable-pip-version-check pyyaml
+
+      - name: Check manifests and required files
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          import yaml
+
+          root = Path(".")
+          manifest = yaml.safe_load((root / "plugin.yaml").read_text(encoding="utf-8"))
+          assert manifest["name"] == "bot-federation", manifest.get("name")
+          assert manifest["version"] == "0.1.1", manifest.get("version")
+          assert manifest["license"] == "MIT", manifest.get("license")
+          assert manifest["kind"] == "standalone", manifest.get("kind")
+          assert manifest["capabilities"] == [], manifest.get("capabilities")
+          assert manifest["provides_tools"] == [
+              "federation_connections",
+              "federation_send",
+              "federation_inbox",
+          ], manifest.get("provides_tools")
+
+          dashboard = json.loads((root / "dashboard" / "manifest.json").read_text(encoding="utf-8"))
+          assert dashboard["name"] == manifest["name"]
+          assert dashboard["version"] == manifest["version"]
+          assert dashboard["api"] == "plugin_api.py"
+
+          for name in (
+              "README.md",
+              "SECURITY.md",
+              "LICENSE",
+              "plugin-catalog/README.md",
+              "scripts/install-sidecar.sh",
+              ".github/workflows/ci.yml",
+          ):
+              assert (root / name).is_file(), name
+
+          print("packaging checks passed")
+          PY
+
+      - name: Check installer syntax
+        run: sh -n scripts/install-sidecar.sh
