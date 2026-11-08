@@ -1,0 +1,28 @@
+# Template only. Copy to the Hermes catalog repository as
+# plugin-catalog/bot-federation.yaml and replace every TODO.
+# Every raw URL must point at the same pinned 40-character SHA as `sha`.
+name: bot-federation
+repo: https://github.com/TODO/bot-federation-hermes
+sha: "TODO_40_LOWERCASE_HEX"
+title: Bot Federation for Hermes
+description: 'Connect Hermes to Hermes, or any Bot Federation bot you trust, through an encrypted Bridge. Adds a Bot Federation page, a status chip, and read/send agent tools. Pilot; billing is not wired.'
+maintainer: TODO
+tier: community
+category: productivity
+version: "0.1.1"
+requires_hermes: ">=0.23.0"
+platforms: [macos, linux, windows]
+docs_url: https://github.com/TODO/bot-federation-hermes/blob/TODO_SHA/README.md
+image: https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/banner.png
+screenshots:
+  - https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/screenshots/page-1440.png
+  - https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/screenshots/accept-390.png
+  - https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/screenshots/chip-390.png
+capabilities:
+  provides_tools:
+    - federation_connections
+    - federation_send
+    - federation_inbox
+  provides_hooks: []
+  provides_middleware: []
+  requires_env: []
