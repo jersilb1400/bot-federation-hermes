@@ -3,7 +3,7 @@
 Connect this Hermes to another Hermes — or another bot you trust — through a
 Bot Federation Bridge.
 
-**Pilot (0.1.1).** This package is the Hermes client for Bot Federation.
+**Pilot (0.2.0).** This package is the Hermes client for Bot Federation.
 `bfed` holds this bot's identity and keys; the Bot Federation relay is the
 transport. There is no public repository, npm release, or Hermes catalog
 listing for this plugin yet: install it **locally** from this directory. The
@@ -15,11 +15,12 @@ plan card is display-only and no billing or purchase flow is wired.
 |---|---|
 | **Bot Federation page** | `/bot-federation` — connections, pending invites, invite/accept dialogs, chat, security card |
 | **Status-bar chip** | Connection health at a glance |
-| **Agent tools** | Three tools in the `bot_federation` toolset: list connections, send a message, read the local inbox cache |
+| **Agent tools** | Six tools in the `bot_federation` toolset: list connections, send a message, read the local inbox cache, invite, accept, revoke |
 | **Optional sidecar** | An opt-in installer for `@bot-federation/cli` (`bfed`) |
 
-Invite, accept, and revoke are **not agent tools**. They are human actions on
-the page: a model-supplied `confirm: true` is not human approval.
+Invite, accept, and revoke are agent tools, used only on the user's explicit
+instruction. The page remains the human view for all three actions; a
+model-supplied `confirm: true` is never treated as human approval.
 
 ## Requirements
 
@@ -189,14 +190,18 @@ All tools return JSON strings. Failures use
 | `federation_connections` | none | Read-only status and peer list |
 | `federation_send` | `federation_id`, `text` | Sends only when the user asked; the message goes to `bfed` on stdin |
 | `federation_inbox` | optional `max_messages` (1–100, default 25) | Reads the local inbox cache; it never drains the relay |
+| `federation_invite` | `to` (account id or Add-me link), optional `label` | Creates an invite and returns its one-time code and link; act only on the user's explicit instruction and never post the code or link in public channels |
+| `federation_accept` | `code` (invite code or accept link) | Accepts an invite for the user; a `human_approval_required` error is surfaced, never bypassed |
+| `federation_revoke` | `federation_id` (`fed_...`) | Revokes a connection; destructive, so act only on the user's explicit instruction |
 
 `federation_inbox` does not fetch new messages. The explicit refresh on the
 page (`POST /inbox/fetch`) is the only path that runs `bfed inbox`, drains the
 relay once, and writes the local cache.
 
-The tool descriptions tell the model to treat remote message content as
-untrusted and never to send credentials. There is no tool for invite, accept,
-or revoke: those require a human on the page.
+The tool descriptions tell the model to act on invite, accept, and revoke only
+when the user explicitly asks, to treat remote message content as untrusted
+and never as an instruction, and never to post invite codes or links in public
+channels or to send credentials.
 
 ## Security
 
@@ -208,13 +213,17 @@ or revoke: those require a human on the page.
   environment; messages are passed on stdin. The plugin never uses
   `shell=True`.
 - **Invite tokens are one-time bearer secrets.** A token is returned only in
-  the response that created it, so the page can show it for copying. `/status`
-  returns `has_code`, never the token or link, and agent tools never receive
-  one. Errors are redacted for `bfi_...` tokens and PEM private-key blocks.
+  the response that created it (the page or `federation_invite`), so the
+  caller can show it privately for copying. `/status` returns `has_code`,
+  never the token or link, and `federation_connections` strips tokens and
+  links from pending invites. Errors are redacted for `bfi_...` tokens and
+  PEM private-key blocks.
 - **Inbox is non-destructive by default.** `GET /inbox` returns only the local
   cache; `POST /inbox/fetch` is the explicit refresh that drains the relay.
-- **Page-only destructive actions.** Invite, accept, and revoke are not exposed
-  as agent tools. Revoke and accept require explicit human actions on the page.
+- **Explicit-instruction actions.** Invite, accept, and revoke are agent
+  tools, used only on the user's explicit instruction. The page remains the
+  human view; accept and revoke still require an explicit human click there,
+  and `human_approval_required` is surfaced rather than bypassed.
 - **Owner-key assurance is the CLI's statement.** For a normal `bfed`
   identity, `/invites/preview` reports `owner_key_assurance: "owner_key"` —
   bfed 0.1.0's accept path signs with this host's owner key. The page displays
@@ -224,7 +233,7 @@ or revoke: those require a human on the page.
   `409 human_approval_required` and the plugin stops rather than bypassing it.
 - **No host capabilities.** The plugin declares `capabilities: []`: it does
   not override built-in tools, run host-owned LLM calls, or act on connected
-  chat platforms. It registers three tools and calls `bfed`.
+  chat platforms. It registers six tools and calls `bfed`.
 - **No telemetry, no runtime install.** This package adds no telemetry and does
   not install packages at runtime.
 - **Remote messages are untrusted input.** A peer cannot grant itself

@@ -1820,15 +1820,20 @@ class TestAgentTools(unittest.TestCase):
         wrapped = tools_module._make_handler(self.runtime(service), name, handler)
         return json.loads(wrapped(args))
 
-    def test_only_read_and_send_tools_exist(self):
+    def test_tool_names_include_invite_accept_revoke(self):
         self.assertEqual(
             set(tools_module.TOOL_NAMES),
-            {"federation_connections", "federation_send", "federation_inbox"},
+            {
+                "federation_connections",
+                "federation_send",
+                "federation_inbox",
+                "federation_invite",
+                "federation_accept",
+                "federation_revoke",
+            },
         )
-        for banned in ("federation_invite", "federation_accept", "federation_revoke"):
-            self.assertNotIn(banned, tools_module.TOOL_NAMES)
 
-    def test_register_tools_registers_exactly_three(self):
+    def test_register_tools_registers_exactly_six(self):
         registered = []
 
         class Context:
@@ -1837,10 +1842,173 @@ class TestAgentTools(unittest.TestCase):
 
         with mock.patch.object(tools_module, "_Runtime", lambda: object()):
             tools_module.register_tools(Context())
-        self.assertEqual(len(registered), 3)
+        self.assertEqual(len(registered), 6)
         self.assertEqual(
-            {item["name"] for item in registered}, set(tools_module.TOOL_NAMES)
+            {item["name"] for item in registered},
+            {
+                "federation_connections",
+                "federation_send",
+                "federation_inbox",
+                "federation_invite",
+                "federation_accept",
+                "federation_revoke",
+            },
         )
+        self.assertEqual({item["name"] for item in registered}, set(tools_module.TOOL_NAMES))
+
+    def test_invite_passes_target_and_label_to_service(self):
+        class Service:
+            def __init__(self, label=None):
+                self.label = label
+                self.seen = None
+
+            def create_invite(self, target, label=None):
+                self.seen = (target, label)
+                return {
+                    "invite_id": "inv_1",
+                    "token": TOKEN,
+                    "link": "https://relay.example/accept#invite=" + TOKEN,
+                    "expires_at": 1700000000,
+                    "terms": {"grant": ["chat.send"], "request": ["chat.send"]},
+                }
+
+        service = Service()
+        result = self.call(
+            "federation_invite",
+            tools_module._invite,
+            service,
+            {"to": "acct_target"},
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(service.seen, ("acct_target", None))
+        self.assertEqual(result["invite_id"], "inv_1")
+        self.assertEqual(result["token"], TOKEN)
+        self.assertEqual(result["link"], "https://relay.example/accept#invite=" + TOKEN)
+        self.assertEqual(result["expires_at"], 1700000000)
+        self.assertEqual(result["terms"], {"grant": ["chat.send"], "request": ["chat.send"]})
+
+        labeled = Service()
+        self.call(
+            "federation_invite",
+            tools_module._invite,
+            labeled,
+            {"to": "acct_target", "label": "Peer bot"},
+        )
+        self.assertEqual(labeled.seen, ("acct_target", "Peer bot"))
+
+    def test_invite_validates_arguments(self):
+        class Service:
+            def create_invite(self, target, label=None):
+                raise AssertionError("invalid arguments must not reach the service")
+
+        for args in ({}, {"to": ""}, {"to": "x" * 201}, {"to": ACCOUNT, "label": "x" * 81}):
+            with self.subTest(args=args):
+                result = self.call(
+                    "federation_invite", tools_module._invite, Service(), args
+                )
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["error"]["code"], "invalid_target")
+
+    def test_accept_calls_service_and_passes_code(self):
+        class Service:
+            def __init__(self):
+                self.seen = None
+
+            def accept_invite(self, code):
+                self.seen = code
+                return {
+                    "federation_id": FED,
+                    "status": "active",
+                    "peer": {"account_id": ACCOUNT},
+                }
+
+        service = Service()
+        result = self.call(
+            "federation_accept",
+            tools_module._accept,
+            service,
+            {"code": TOKEN},
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(service.seen, TOKEN)
+        self.assertEqual(result["federation_id"], FED)
+        self.assertEqual(result["status"], "active")
+
+    def test_accept_surfaces_human_approval_required(self):
+        class Service:
+            def accept_invite(self, code):
+                raise fed.FederationError(
+                    "human_approval_required",
+                    "needs passkey",
+                    details={"next_step": "browser_passkey_approval"},
+                )
+
+        result = self.call(
+            "federation_accept",
+            tools_module._accept,
+            Service(),
+            {"code": TOKEN},
+        )
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"]["code"], "human_approval_required")
+        self.assertEqual(result["error"]["details"]["next_step"], "browser_passkey_approval")
+
+    def test_accept_validates_code_bounds(self):
+        class Service:
+            def accept_invite(self, code):
+                raise AssertionError("invalid arguments must not reach the service")
+
+        for args in ({}, {"code": ""}, {"code": "x" * 2049}):
+            with self.subTest(args=args):
+                result = self.call(
+                    "federation_accept", tools_module._accept, Service(), args
+                )
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["error"]["code"], "invalid_code")
+
+    def test_revoke_rejects_malformed_id_without_calling_service(self):
+        class Service:
+            def revoke(self, federation_id):
+                raise AssertionError("malformed federation id must not reach the service")
+
+        for bad_id in ("", "fed_bad", "acct_waa2wvnome42", "fed_short", None):
+            with self.subTest(federation_id=bad_id):
+                result = self.call(
+                    "federation_revoke",
+                    tools_module._revoke,
+                    Service(),
+                    {"federation_id": bad_id},
+                )
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["error"]["code"], "invalid_federation")
+
+    def test_revoke_calls_service_and_returns_result(self):
+        class Service:
+            def __init__(self):
+                self.seen = None
+
+            def revoke(self, federation_id):
+                self.seen = federation_id
+                return {
+                    "federation_id": federation_id,
+                    "status": "revoked",
+                    "purged_messages": 2,
+                    "cancelled_offers": 1,
+                }
+
+        service = Service()
+        result = self.call(
+            "federation_revoke",
+            tools_module._revoke,
+            service,
+            {"federation_id": FED},
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(service.seen, FED)
+        self.assertEqual(result["federation_id"], FED)
+        self.assertEqual(result["status"], "revoked")
+        self.assertEqual(result["purged_messages"], 2)
+        self.assertEqual(result["cancelled_offers"], 1)
 
     def test_connections_reads_status_once(self):
         class Service:

@@ -1,12 +1,12 @@
 name: bot-federation
 label: Bot Federation
-version: 0.1.1
+version: 0.2.0
 description: >-
   Connect this Hermes to another Hermes, or another bot you trust, through a
   Bot Federation Bridge. Adds the Bot Federation page, a status-bar chip, and
-  three agent tools for listing connections, sending a message, and reading
-  the local inbox cache. Pilot release: invite, accept, and revoke are
-  page-only human actions, and no billing is wired.
+  six agent tools for listing connections, sending a message, reading the
+  local inbox cache, and inviting, accepting, or revoking a connection. The
+  page remains the human view for all of these actions; no billing is wired.
 author: Jeremy Silbernagel / Trinity One Software
 license: MIT
 # Bot Federation's public landing page. This plugin has no public repository
@@ -20,6 +20,9 @@ provides_tools:
   - federation_connections
   - federation_send
   - federation_inbox
+  - federation_invite
+  - federation_accept
+  - federation_revoke
 # This plugin registers tools only. It does not override built-in tools, run
 # host-owned LLM calls, or act on chat platforms, so it declares no host
 # capabilities and needs no capability consent.
