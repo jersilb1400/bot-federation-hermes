@@ -133,6 +133,68 @@ def accepted_payload(**overrides):
     return payload
 
 
+# The certificate bfed stores under ``botClassCert`` in identity.json. Its
+# contents are never returned by the service; only its presence is checked.
+BOT_CLASS_CERT = {
+    "v": "bf.botauth-cert.v1",
+    "cert_hash": "sha256-cert-hash-must-not-escape",
+    "intent": {
+        "bot_id": "bot_vyse4l3mq3mw2vtczrkx7x6z6q",
+        "owner_account_id": "acct_owner00001",
+    },
+    "signature": PRIVATE_MARKER,
+    "ik_private": PRIVATE_MARKER,
+}
+
+# Exact shape of `bfed botauth status --json` (CLI 0.1.1, botauthStatusCommand).
+BOT_CLASS_VIEW = {
+    "bot_id": "bot_vyse4l3mq3mw2vtczrkx7x6z6q",
+    "account_id": "acct_botclass01",
+    "owner_account_id": "acct_owner00001",
+    "active_bot_id": "bot_vyse4l3mq3mw2vtczrkx7x6z6q",
+    "generation": 3,
+    "changes_since_bootstrap": 2,
+    "issued_at": 1790000000000,
+    "expires_at": 1795000000000,
+    "expired": False,
+    "capabilities": [
+        "relay.invite.preview",
+        "relay.invite.accept",
+        "relay.messages.send",
+    ],
+    "limits": {
+        "max_open_bridges": 10,
+        "max_accepts_per_hour": 20,
+        "max_invites_per_hour": 20,
+        "max_env_per_min": 120,
+    },
+    "peers": [
+        {
+            "bot_id": PEER["bot_id"],
+            "account_id": ACCOUNT,
+            "label": "Jim's Hermes",
+            "federation_id": FED,
+            "federation_status": "active",
+            "has_session": True,
+            "safety_number": SAFETY,
+        },
+        {
+            "bot_id": "bot_unpinnedpeer0001",
+            "account_id": "acct_otherpeer01",
+            "has_session": False,
+            "safety_number": "unavailable-no-federation",
+        },
+    ],
+    # Relay-controlled fields are not passed through.
+    "live_status": {"generation": 3, "note": PRIVATE_MARKER},
+    "live_status_error": None,
+    # Extra fields the service must filter out.
+    "cert_hash": "sha256-cert-hash-must-not-escape",
+    "certificate": PRIVATE_MARKER,
+    "signature": PRIVATE_MARKER,
+}
+
+
 class ServiceTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -376,8 +438,10 @@ class TestIdentityAndStatus(ServiceTestCase):
         status = service.status()
 
         self.assertEqual(
-            set(status), {"identity", "peers", "pending", "setup", "bfed"}
+            set(status),
+            {"identity", "peers", "pending", "setup", "bfed", "bot_class"},
         )
+        self.assertEqual(status["bot_class"], {"enrolled": False})
         self.assertTrue(status["bfed"])
         self.assertEqual(status["identity"]["account_id"], "acct_hermesagent01")
         self.assertEqual(len(status["peers"]), 2)
@@ -635,6 +699,138 @@ class TestIdentityAndStatus(ServiceTestCase):
         self.assertEqual(env["BFED_HOME"], str(self.home.resolve()))
         rendered = json.dumps(env)
         self.assertNotIn("«redacted:sk-…»", rendered)
+
+
+class TestBotClass(ServiceTestCase):
+    def test_not_enrolled_does_not_spawn(self):
+        service, runner = self.service()
+        self.assertEqual(service.bot_class_status(), {"enrolled": False})
+        self.assertEqual(runner.calls, [])
+
+    def test_missing_or_null_cert_is_not_enrolled_without_spawning(self):
+        self.identity_path.unlink()
+        service, runner = self.service()
+        self.assertEqual(service.bot_class_status(), {"enrolled": False})
+        self.assertEqual(runner.calls, [])
+
+        for value in (None, {}, "not-a-cert", []):
+            with self.subTest(botClassCert=value):
+                self.write_identity(botClassCert=value)
+                service, runner = self.service()
+                self.assertEqual(service.bot_class_status(), {"enrolled": False})
+                self.assertEqual(runner.calls, [])
+
+    def test_enrolled_returns_sanitized_status(self):
+        self.write_identity(botClassCert=dict(BOT_CLASS_CERT))
+        service, runner = self.service([ok(BOT_CLASS_VIEW)])
+        status = service.bot_class_status()
+
+        self.assertEqual(len(runner.calls), 1)
+        self.assertEqual(
+            runner.calls[0]["argv"][1:],
+            ["--json", "--profile", "default", "botauth", "status"],
+        )
+        self.assertIsNone(runner.calls[0]["stdin"])
+
+        self.assertTrue(status["enrolled"])
+        self.assertEqual(status["bot_id"], "bot_vyse4l3mq3mw2vtczrkx7x6z6q")
+        self.assertEqual(status["account_id"], "acct_botclass01")
+        self.assertEqual(status["owner_account_id"], "acct_owner00001")
+        self.assertEqual(status["active_bot_id"], "bot_vyse4l3mq3mw2vtczrkx7x6z6q")
+        self.assertEqual(status["generation"], 3)
+        self.assertEqual(status["changes_since_bootstrap"], 2)
+        self.assertEqual(status["issued_at"], 1790000000000)
+        self.assertEqual(status["expires_at"], 1795000000000)
+        self.assertFalse(status["expired"])
+        self.assertEqual(
+            status["capabilities"],
+            ["relay.invite.preview", "relay.invite.accept", "relay.messages.send"],
+        )
+        self.assertEqual(
+            status["limits"],
+            {
+                "max_open_bridges": 10,
+                "max_accepts_per_hour": 20,
+                "max_invites_per_hour": 20,
+                "max_env_per_min": 120,
+            },
+        )
+        self.assertEqual(len(status["peers"]), 2)
+        first = status["peers"][0]
+        self.assertEqual(first["bot_id"], PEER["bot_id"])
+        self.assertEqual(first["account_id"], ACCOUNT)
+        self.assertEqual(first["label"], "Jim's Hermes")
+        self.assertEqual(first["federation_id"], FED)
+        self.assertEqual(first["federation_status"], "active")
+        self.assertTrue(first["has_session"])
+        self.assertEqual(first["safety_number"], SAFETY)
+        second = status["peers"][1]
+        self.assertNotIn("federation_id", second)
+        self.assertFalse(second["has_session"])
+
+        rendered = json.dumps(status)
+        self.assertNotIn(PRIVATE_MARKER, rendered)
+        self.assertNotIn("cert_hash", rendered)
+        self.assertNotIn("sha256-cert-hash-must-not-escape", rendered)
+        self.assertNotIn("live_status", status)
+        self.assertNotIn("certificate", status)
+
+    def test_cli_error_is_not_enrolled(self):
+        self.write_identity(botClassCert=dict(BOT_CLASS_CERT))
+        service, runner = self.service(
+            [fail('✗ profile "default" holds no bot-class certificate.')]
+        )
+        self.assertEqual(service.bot_class_status(), {"enrolled": False})
+        self.assertEqual(len(runner.calls), 1)
+        self.assertIn("botauth", runner.calls[0]["argv"])
+
+    def test_unexpected_output_is_not_enrolled(self):
+        responses = [
+            fed.RunResult(0, "not json", ""),
+            ok([]),
+            ok({}),
+            ok({"generation": True}),
+            ok({"unrelated": "document"}),
+        ]
+        for response in responses:
+            with self.subTest(response=response):
+                self.write_identity(botClassCert=dict(BOT_CLASS_CERT))
+                service, runner = self.service([response])
+                self.assertEqual(service.bot_class_status(), {"enrolled": False})
+                self.assertEqual(len(runner.calls), 1)
+
+    def test_status_includes_bot_class_for_enrolled_profile(self):
+        self.write_identity(botClassCert=dict(BOT_CLASS_CERT))
+        service, runner = self.service([ok([]), ok(BOT_CLASS_VIEW)])
+        status = service.status()
+        self.assertTrue(status["bot_class"]["enrolled"])
+        self.assertEqual(status["bot_class"]["generation"], 3)
+        self.assertEqual(len(runner.calls), 2)
+        self.assertIn("peers", runner.calls[0]["argv"])
+        self.assertIn("botauth", runner.calls[1]["argv"])
+
+    def test_status_survives_bot_class_cli_error(self):
+        self.write_identity(botClassCert=dict(BOT_CLASS_CERT))
+        service, runner = self.service([ok([]), fail("✗ botauth_unavailable: no such command")])
+        status = service.status()
+        self.assertEqual(status["bot_class"], {"enrolled": False})
+        self.assertEqual(status["peers"], [])
+        self.assertIsNotNone(status["identity"])
+        self.assertEqual(len(runner.calls), 2)
+
+    def test_status_survives_missing_bfed_with_cert(self):
+        self.write_identity(botClassCert=dict(BOT_CLASS_CERT))
+        service, runner = self.service(bfed_bin=str(self.base / "does-not-exist"))
+        status = service.status()
+        self.assertEqual(status["bot_class"], {"enrolled": False})
+        self.assertFalse(status["bfed"])
+        self.assertEqual(runner.calls, [])
+
+    def test_corrupt_identity_is_not_enrolled(self):
+        self.identity_path.write_text("{not json", encoding="utf-8")
+        service, runner = self.service()
+        self.assertEqual(service.bot_class_status(), {"enrolled": False})
+        self.assertEqual(runner.calls, [])
 
 
 class TestPeers(ServiceTestCase):
@@ -1751,6 +1947,30 @@ class TestPluginApi(unittest.TestCase):
         self.assertNotIn("link", response.text)
         self.assertTrue(response.json()["pending"][0]["has_code"])
 
+    def test_status_route_passes_bot_class_through(self):
+        bot_class = {
+            "enrolled": True,
+            "generation": 3,
+            "capabilities": ["relay.invite.accept"],
+            "peers": [],
+        }
+
+        class Stub:
+            def status(self):
+                return {
+                    "identity": None,
+                    "peers": [],
+                    "pending": [],
+                    "setup": {},
+                    "bfed": True,
+                    "bot_class": bot_class,
+                }
+
+        self.use_stub(Stub())
+        response = self.client.get("/api/plugins/bot-federation/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["bot_class"], bot_class)
+
     def test_pydantic_validation_uses_contract_error_shape(self):
         class Stub:
             pass
@@ -2042,6 +2262,57 @@ class TestAgentTools(unittest.TestCase):
         self.assertEqual(result["pending"][0]["has_code"], True)
         self.assertNotIn(TOKEN, json.dumps(result))
         self.assertNotIn("token", result["pending"][0])
+        self.assertIsNone(result["bot_class"])
+
+    def test_connections_carries_bot_class_state(self):
+        class Service:
+            def __init__(self, bot_class):
+                self._bot_class = bot_class
+
+            def status(self):
+                return {
+                    "identity": {"account_id": "acct_hermesagent01"},
+                    "peers": [],
+                    "pending": [],
+                    "setup": {},
+                    "bfed": True,
+                    "bot_class": self._bot_class,
+                }
+
+        enrolled = {
+            "enrolled": True,
+            "generation": 3,
+            "expires_at": 1795000000000,
+            "capabilities": ["relay.invite.accept"],
+            "peers": [],
+        }
+        result = self.call(
+            "federation_connections",
+            tools_module._connections,
+            Service(enrolled),
+            {},
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["bot_class"], enrolled)
+
+        result = self.call(
+            "federation_connections",
+            tools_module._connections,
+            Service({"enrolled": False}),
+            {},
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["bot_class"], {"enrolled": False})
+
+    def test_connections_description_mentions_bot_class(self):
+        spec = next(
+            item
+            for item in tools_module.TOOL_SPECS
+            if item["name"] == "federation_connections"
+        )
+        self.assertEqual(spec["description"], tools_module._CONNECTIONS_DESCRIPTION)
+        self.assertIn("bot-class", spec["description"])
+        self.assertIn("headlessly", spec["description"])
 
     def test_inbox_reads_only_the_cache(self):
         class Service:

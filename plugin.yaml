@@ -1,6 +1,6 @@
 name: bot-federation
 label: Bot Federation
-version: 0.2.0
+version: 0.3.0
 description: >-
   Connect this Hermes to another Hermes, or another bot you trust, through a
   Bot Federation Bridge. Adds the Bot Federation page, a status-bar chip, and

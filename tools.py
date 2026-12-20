@@ -250,6 +250,7 @@ def _connections(runtime: _Runtime, args: Mapping[str, Any]) -> dict[str, Any]:
         "identity": status.get("identity"),
         "bfed": bool(status.get("bfed")),
         "pending": _public_pending(status.get("pending")),
+        "bot_class": status.get("bot_class"),
     }
 
 
@@ -334,11 +335,12 @@ def _schema(
 
 _CONNECTIONS_DESCRIPTION = (
     "List this Hermes bot's Bot Federation connections. Read-only. Returns the "
-    "local identity/status and each peer's federation id, status, safety "
-    "number, and granted permissions. Use it before sending. Inviting, "
-    "accepting, and revoking are separate agent tools; use them only on the "
-    "user's explicit instruction. Never ask for or handle passwords, API keys, "
-    "private keys, or other credentials."
+    "local identity/status, whether this Hermes is enrolled as a bot-class "
+    "identity that can accept invites headlessly, and each peer's federation "
+    "id, status, safety number, and granted permissions. Use it before sending. "
+    "Inviting, accepting, and revoking are separate agent tools; use them only "
+    "on the user's explicit instruction. Never ask for or handle passwords, API "
+    "keys, private keys, or other credentials."
 )
 
 _SEND_DESCRIPTION = (

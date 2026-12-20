@@ -393,6 +393,43 @@ def _clean_text_field(value: Any, limit: int) -> str:
     return cleaned
 
 
+def _clean_text_list(
+    value: Any, *, max_items: int = 32, limit: int = 64
+) -> list[str]:
+    """Return a bounded list of clean display strings, dropping anything else."""
+    if not isinstance(value, (list, tuple)):
+        return []
+    items: list[str] = []
+    for entry in value:
+        cleaned = _clean_text_field(entry, limit)
+        if not cleaned or cleaned in items:
+            continue
+        items.append(cleaned)
+        if len(items) >= max_items:
+            break
+    return items
+
+
+def _clean_int_map(value: Any, *, max_items: int = 32) -> dict[str, int]:
+    """Return a bounded name -> integer map (e.g. bot-class certificate limits)."""
+    if not isinstance(value, Mapping):
+        return {}
+    cleaned: dict[str, int] = {}
+    for key, entry in value.items():
+        if not isinstance(key, str):
+            continue
+        name = key.strip()
+        if not _SCOPE_RE.fullmatch(name):
+            continue
+        number = _int_or_none(entry)
+        if number is None:
+            continue
+        cleaned[name] = number
+        if len(cleaned) >= max_items:
+            break
+    return cleaned
+
+
 class FederationService:
     """Thin, testable wrapper over the ``bfed`` CLI.
 
@@ -655,8 +692,12 @@ class FederationService:
             raise self._identity_missing("identity_outside_home")
         return candidate
 
-    def _read_identity(self) -> Optional[dict[str, Any]]:
-        """Read only the public identity fields; never return key material.
+    def _load_identity_data(self) -> Optional[dict[str, Any]]:
+        """Read and parse ``identity.json`` safely; internal use only.
+
+        The returned mapping is the raw file content, which includes private
+        key fields. Callers inside this module must project it (public fields
+        or a boolean) before anything leaves the service.
 
         The file is opened with ``O_NOFOLLOW`` after an ``lstat`` regular-file
         check, so a symlink or FIFO can never make the dashboard read (or
@@ -727,6 +768,13 @@ class FederationService:
             ) from exc
         if not isinstance(data, dict):
             return None
+        return data
+
+    def _read_identity(self) -> Optional[dict[str, Any]]:
+        """Read only the public identity fields; never return key material."""
+        data = self._load_identity_data()
+        if data is None:
+            return None
 
         bot_id = data.get("bot_id")
         account_id = data.get("account_id")
@@ -750,6 +798,22 @@ class FederationService:
         if created_at is not None:
             identity["created_at"] = created_at
         return identity
+
+    def _identity_has_bot_class_cert(self) -> bool:
+        """Whether the stored identity carries a bot-class certificate.
+
+        Only the presence of the ``botClassCert`` key (a non-empty object) is
+        inspected. The certificate's contents, signature, and any key fields
+        are never copied out of the identity file by this check.
+        """
+        try:
+            data = self._load_identity_data()
+        except FederationError:
+            return False
+        if not isinstance(data, Mapping):
+            return False
+        cert = data.get("botClassCert")
+        return isinstance(cert, Mapping) and bool(cert)
 
     def _require_identity(self) -> dict[str, Any]:
         identity = self._read_identity()
@@ -1290,6 +1354,36 @@ class FederationService:
                 normalized[key] = value
         return normalized
 
+    def _normalize_bot_class_peer(self, item: Any) -> Optional[dict[str, Any]]:
+        """One pinned bot-class peer, reduced to display-safe fields.
+
+        ``bfed botauth status --json`` merges the certificate's pinned peers
+        with federation state (``federation_id``, ``federation_status``,
+        ``has_session``, ``safety_number``). Only clean strings, id shapes,
+        and a real boolean are kept; anything unexpected is dropped.
+        """
+        if not isinstance(item, Mapping):
+            return None
+        bot_id = _clean_text_field(item.get("bot_id"), 80)
+        account_id = _clean_text_field(item.get("account_id"), 80)
+        if not bot_id or not account_id:
+            return None
+        peer: dict[str, Any] = {"bot_id": bot_id, "account_id": account_id}
+        label = _clean_text_field(item.get("label"), _MAX_LABEL)
+        if label:
+            peer["label"] = label
+        federation_id = _clean_text_field(item.get("federation_id"), 80)
+        if federation_id and _FEDERATION_RE.fullmatch(federation_id):
+            peer["federation_id"] = federation_id
+        status_text = _clean_text_field(item.get("federation_status"), 32).lower()
+        if status_text and _STATUS_RE.fullmatch(status_text):
+            peer["federation_status"] = status_text
+        peer["has_session"] = item.get("has_session") is True
+        safety = _clean_text_field(item.get("safety_number"), 128)
+        if safety:
+            peer["safety_number"] = safety
+        return peer
+
     def _clean_notice(self, notice: Any) -> Optional[dict[str, Any]]:
         if not isinstance(notice, Mapping):
             return None
@@ -1553,6 +1647,75 @@ class FederationService:
             identity = False
         return {"ok": bool(bfed and identity), "bfed": bfed, "identity": identity}
 
+    def bot_class_status(self) -> dict[str, Any]:
+        """Bot-class (bot-auth) enrollment state for this Hermes profile.
+
+        The identity is read first: a profile whose identity has no
+        ``botClassCert`` key is simply not enrolled and never spawns the CLI.
+        An enrolled profile asks ``bfed botauth status --json`` (read-only, no
+        stdin) and gets a display-safe subset back: ids, generation, timestamps,
+        capability/limit summaries, and pinned peers. Certificate bytes, keys,
+        signatures, and cert hashes are never copied out of bfed's output.
+
+        Failure policy: an unreadable identity, a missing binary, a non-zero
+        exit, or unexpected JSON all return ``{"enrolled": False}``. The view
+        only claims enrollment when the CLI confirms the stored certificate;
+        a status failure is reported as not enrolled rather than guessing from
+        a file that could be stale, expired, or unreadable by this CLI.
+        """
+        try:
+            identity = self._read_identity()
+        except FederationError:
+            identity = None
+        if identity is None or not self._identity_has_bot_class_cert():
+            return {"enrolled": False}
+
+        try:
+            data = self._execute(["botauth", "status"], "botauth_status")
+        except FederationError:
+            return {"enrolled": False}
+        if not isinstance(data, Mapping):
+            return {"enrolled": False}
+
+        result: dict[str, Any] = {"enrolled": True}
+        for key in ("bot_id", "account_id", "owner_account_id", "active_bot_id"):
+            value = _clean_text_field(data.get(key), 128)
+            if value:
+                result[key] = value
+        for key in (
+            "generation",
+            "changes_since_bootstrap",
+            "issued_at",
+            "expires_at",
+        ):
+            value = _int_or_none(data.get(key))
+            if value is not None:
+                result[key] = value
+        if isinstance(data.get("expired"), bool):
+            result["expired"] = data["expired"]
+        capabilities = _clean_text_list(data.get("capabilities"))
+        if capabilities:
+            result["capabilities"] = capabilities
+        limits = _clean_int_map(data.get("limits"))
+        if limits:
+            result["limits"] = limits
+        rows = data.get("peers")
+        if isinstance(rows, list):
+            peers: list[dict[str, Any]] = []
+            for row in rows:
+                normalized = self._normalize_bot_class_peer(row)
+                if normalized is not None:
+                    peers.append(normalized)
+            result["peers"] = peers
+
+        # An empty or unrelated JSON document is not a certificate view.
+        if not any(key in result for key in ("bot_id", "account_id", "generation")):
+            return {"enrolled": False}
+        # ``live_status`` / ``live_status_error`` are relay-controlled and
+        # their shape is not validated here; the stored-certificate view above
+        # never depends on the relay and is enough for the page.
+        return result
+
     def status(self) -> dict[str, Any]:
         """Everything the page needs for its first paint.
 
@@ -1582,6 +1745,7 @@ class FederationService:
             "pending": self.pending_invites(include_secrets=False),
             "setup": self.setup_instructions(),
             "bfed": bfed,
+            "bot_class": self.bot_class_status(),
         }
 
     def list_peers(self) -> list[dict[str, Any]]:

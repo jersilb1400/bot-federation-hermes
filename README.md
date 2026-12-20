@@ -3,7 +3,7 @@
 Connect this Hermes to another Hermes — or another bot you trust — through a
 Bot Federation Bridge.
 
-**Pilot (0.2.0).** This package is the Hermes client for Bot Federation.
+**Pilot (0.3.0).** This package is the Hermes client for Bot Federation.
 `bfed` holds this bot's identity and keys; the Bot Federation relay is the
 transport. There is no public repository, npm release, or Hermes catalog
 listing for this plugin yet: install it **locally** from this directory. The
@@ -179,6 +179,43 @@ chat.send,chat.receive`. If the preview shows a requested or granted scope
 outside chat, the page displays a warning and does not automatically accept it.
 Narrow the scopes or use the host's elevated approval path; the plugin never
 silently grants every requested scope.
+
+## Bot-class identity (bot-auth)
+
+A normal `bfed` identity accepts an invite by signing with this host's owner
+key, which a relay in the default posture refuses. A **bot-class** identity
+fixes that once: the owner approves a certificate with their passkey, and
+afterwards this Hermes accepts invites headlessly.
+
+The bootstrap is a one-time human ceremony, not an agent tool. Run it yourself
+where `bfed` and the owner's passkey are available:
+
+```bash
+export BFED_HOME="${HERMES_HOME:-$HOME/.hermes}/federation"
+bfed --profile default bootstrap \
+  --owner-account acct_… \
+  --owner-credential-id <base64url> \
+  --peer <bot_id>:<acct_…>[:label]
+```
+
+`bfed` prints an `owner_url` and waits while the owner approves those exact
+terms at the relay's `/botauth` page. The certificate is stored under
+`botClassCert` in the profile's `identity.json`; the plugin never returns it.
+
+After bootstrap:
+
+- `federation_accept` (and accept on the page) works headlessly: the CLI signs
+  the accept decision with the class key (`bot_key` approval) for a peer pinned
+  in the certificate. A peer that is not pinned is refused.
+- `federation_connections` (and `GET /status`) reports the enrollment state in
+  `bot_class`: `{"enrolled": false}` when this profile holds no certificate or
+  the status check fails, otherwise `enrolled: true` with the certificate's
+  bot/account ids, generation, expiry, capabilities, limits, and pinned peers.
+  Only display-safe fields are returned; keys, signatures, and certificate
+  bytes stay with `bfed`.
+- Capability changes, key rotation, and revocation remain owner/CLI operations
+  (`bfed botauth update|rotate|revoke`). This plugin deliberately ships no agent
+  tool for them.
 
 ## Agent tools
 
