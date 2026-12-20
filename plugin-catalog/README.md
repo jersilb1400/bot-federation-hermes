@@ -25,7 +25,7 @@ repository root), `title`, `version`, `requires_hermes`, `docs_url`, `tier`,
 For this plugin the truthful values would be:
 
 - `name: bot-federation`
-- `version: "0.2.0"`
+- `version: "0.3.0"`
 - `requires_hermes: ">=0.23.0"`
 - `tier: community` (there is no official/verified status)
 - `category: desktop`
