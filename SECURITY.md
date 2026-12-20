@@ -97,12 +97,17 @@ Cached messages are still remote, untrusted content.
 
 ## Destructive and approval-gated actions
 
-- **Invite, accept, and revoke are page-only.** They are not exposed as agent
-  tools. A model-supplied `confirm: true` is not human approval.
-- **Accept** requires an explicit preview and click. There is no auto-accept.
+- **Invite, accept, and revoke are agent tools, on the user's explicit
+  instruction.** They are not page-only. A model-supplied `confirm: true` is
+  never treated as human approval: `federation_accept` surfaces the relay's
+  `human_approval_required` error unchanged when a passkey/browser approval is
+  needed, and the agent must not bypass it. Invite codes and links are
+  one-time bearer secrets; the tool descriptions forbid posting them publicly.
+- **Accept** takes only a code or link the user supplied. There is no auto-accept.
 - **Revoke** requires `confirm: true` on the API after the page's confirmation
-  dialog. The result is the CLI's real `revoked`/`purged_messages` status;
-  unknown results stay unknown and are never mapped to a fabricated `revoked`.
+  dialog; the agent tool acts only on the user's explicit instruction. The
+  result is the CLI's real `revoked`/`purged_messages` status; unknown results
+  stay unknown and are never mapped to a fabricated `revoked`.
 - **Send** is an agent tool, so the model can send when the user asks it to.
   The tool description requires that intent; the page also never auto-sends.
 - **Pending invites cannot be cancelled by `bfed 0.1.0`.** The page's **Hide**

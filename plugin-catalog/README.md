@@ -25,12 +25,12 @@ repository root), `title`, `version`, `requires_hermes`, `docs_url`, `tier`,
 For this plugin the truthful values would be:
 
 - `name: bot-federation`
-- `version: "0.1.1"`
+- `version: "0.2.0"`
 - `requires_hermes: ">=0.23.0"`
 - `tier: community` (there is no official/verified status)
 - `category: desktop`
 - `capabilities.provides_tools`: `federation_connections`, `federation_send`,
-  `federation_inbox`
+  `federation_inbox`, `federation_invite`, `federation_accept`, `federation_revoke`
 - `capabilities.provides_hooks`: empty
 - `capabilities.provides_middleware`: empty
 - `capabilities.requires_env`: empty (`bfed` is optional at load)

@@ -53,7 +53,7 @@ A fresh clone at the exact SHA is the gate; a validated working tree is not the 
 |---|---|
 | `name` | `bot-federation` |
 | `title` | `Bot Federation for Hermes` |
-| `version` | `0.1.1` |
+| `version` | `0.2.0` |
 | `requires_hermes` | `>=0.23.0` |
 | `tier` | `community` |
 | `category` | `productivity` |
