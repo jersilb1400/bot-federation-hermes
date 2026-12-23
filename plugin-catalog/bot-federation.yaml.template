@@ -2,27 +2,30 @@
 # plugin-catalog/bot-federation.yaml and replace every TODO.
 # Every raw URL must point at the same pinned 40-character SHA as `sha`.
 name: bot-federation
-repo: https://github.com/TODO/bot-federation-hermes
+repo: https://github.com/jersilb1400/bot-federation-hermes
 sha: "TODO_40_LOWERCASE_HEX"
 title: Bot Federation for Hermes
-description: 'Connect Hermes to Hermes, or any Bot Federation bot you trust, through an encrypted Bridge. Adds a Bot Federation page, a status chip, and read/send agent tools. Pilot; billing is not wired.'
-maintainer: TODO
+description: 'Connect Hermes to Hermes, or any Bot Federation bot you trust, through a Bot Federation relay Bridge. Adds a Bot Federation page, a status chip, and six read/send/invite/accept/revoke agent tools. Pilot; billing is not wired.'
+maintainer: Jeremy Silbernagel
 tier: community
-category: productivity
-version: "0.1.1"
+category: desktop
+version: "0.3.0"
 requires_hermes: ">=0.23.0"
 platforms: [macos, linux, windows]
-docs_url: https://github.com/TODO/bot-federation-hermes/blob/TODO_SHA/README.md
-image: https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/banner.png
+docs_url: https://github.com/jersilb1400/bot-federation-hermes/blob/TODO_SHA/README.md
+image: https://raw.githubusercontent.com/jersilb1400/bot-federation-hermes/TODO_SHA/docs/banner.png
 screenshots:
-  - https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/screenshots/page-1440.png
-  - https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/screenshots/accept-390.png
-  - https://raw.githubusercontent.com/TODO/bot-federation-hermes/TODO_SHA/docs/screenshots/chip-390.png
+  - https://raw.githubusercontent.com/jersilb1400/bot-federation-hermes/TODO_SHA/docs/screenshots/page-1440.png
+  - https://raw.githubusercontent.com/jersilb1400/bot-federation-hermes/TODO_SHA/docs/screenshots/accept-390.png
+  - https://raw.githubusercontent.com/jersilb1400/bot-federation-hermes/TODO_SHA/docs/screenshots/chip-390.png
 capabilities:
   provides_tools:
     - federation_connections
     - federation_send
     - federation_inbox
+    - federation_invite
+    - federation_accept
+    - federation_revoke
   provides_hooks: []
   provides_middleware: []
   requires_env: []

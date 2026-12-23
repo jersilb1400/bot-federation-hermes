@@ -3,11 +3,11 @@
 Connect this Hermes to another Hermes — or another bot you trust — through a
 Bot Federation Bridge.
 
-**Pilot (0.3.0).** This package is the Hermes client for Bot Federation.
+**Pilot release (0.3.0).** This package is the Hermes client for Bot Federation.
 `bfed` holds this bot's identity and keys; the Bot Federation relay is the
-transport. There is no public repository, npm release, or Hermes catalog
-listing for this plugin yet: install it **locally** from this directory. The
-plan card is display-only and no billing or purchase flow is wired.
+transport. The source is public at
+[github.com/jersilb1400/bot-federation-hermes](https://github.com/jersilb1400/bot-federation-hermes).
+The plan card is display-only and no billing or purchase flow is wired.
 
 ## What it adds
 
@@ -34,23 +34,25 @@ model-supplied `confirm: true` is never treated as human approval.
 shows a **bfed missing** state and tools return the structured error code
 `bfed_missing` instead of crashing.
 
-## Install (local only)
+## Install
 
-There is no public repository to install from, so do not use
-`hermes plugins install <url>` or a catalog name. Put this directory where
-Hermes discovers directory plugins, under the profile that should use
-federation:
+Install the public repository with Hermes, pinned to an exact commit when you
+want a reproducible release:
+
+```bash
+hermes plugins install jersilb1400/bot-federation-hermes --enable
+```
+
+For a pinned install, add `--ref <40-character-commit-sha>`. You can also
+install from the full Git URL.
+
+For development, clone the repository and symlink it where Hermes discovers
+directory plugins under the profile that should use federation:
 
 ```bash
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
-mkdir -p "$HERMES_HOME/plugins"
-cp -R /path/to/bot-federation-hermes "$HERMES_HOME/plugins/bot-federation"
-```
-
-For development, symlink the checkout instead of copying it:
-
-```bash
-ln -s "$PWD" "$HERMES_HOME/plugins/bot-federation"
+git clone https://github.com/jersilb1400/bot-federation-hermes.git
+ln -s "$PWD/bot-federation-hermes" "$HERMES_HOME/plugins/bot-federation"
 ```
 
 The directory must be named `bot-federation` and contain `plugin.yaml` at its
@@ -259,8 +261,9 @@ channels or to send credentials.
   cache; `POST /inbox/fetch` is the explicit refresh that drains the relay.
 - **Explicit-instruction actions.** Invite, accept, and revoke are agent
   tools, used only on the user's explicit instruction. The page remains the
-  human view; accept and revoke still require an explicit human click there,
-  and `human_approval_required` is surfaced rather than bypassed.
+  human view and requires an explicit click for accept and revoke; the agent
+  tools also require the user's explicit instruction, and
+  `human_approval_required` is surfaced rather than bypassed.
 - **Owner-key assurance is the CLI's statement.** For a normal `bfed`
   identity, `/invites/preview` reports `owner_key_assurance: "owner_key"` —
   bfed 0.1.0's accept path signs with this host's owner key. The page displays
@@ -304,12 +307,12 @@ hermes plugins doctor . --ci
 
 The service tests inject a fake runner and use no external network. The render
 harness mounts the real desktop plugin with stub SDK/React modules. The
-Playwright mockup spec checks a static design reference and is not proof that
-the running desktop app renders this plugin.
+Playwright gate in `tests/ui/real-plugin.spec.mjs` runs the actual desktop
+plugin in Chromium with a stubbed SDK and fake API; see `tests/ui/README.md`.
 
 CI (`.github/workflows/ci.yml`) runs Python compilation, the service tests, the
-Node syntax check, and the render harness. The release Playwright gate is run
-separately against the real app.
+Node syntax check, the render harness, the Playwright real-plugin gate, and the
+packaging checks.
 
 ## License
 

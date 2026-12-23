@@ -6,8 +6,7 @@
   "scripts": {
     "harness": "node render-harness.mjs",
     "build": "node build-harness.mjs",
-    "test": "playwright test",
-    "test:mockup": "playwright test --config playwright.mockup.config.mjs"
+    "test": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

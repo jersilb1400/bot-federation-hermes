@@ -8,16 +8,17 @@ bot that holds anything sensitive.
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes (pilot) |
+| 0.3.x | Yes (pilot) |
+| 0.1.x | No |
 
 ## Reporting a vulnerability
 
-This package has no public repository or GitHub Security Advisory channel yet.
-Report security issues privately to the operator or organization that supplied
-the package. Do not open a public issue, and do not include live invite codes,
-private keys, identity files, or provider API keys in a report. Include the
-plugin version, reproduction steps, and the impact you observed. There is no
-bug-bounty program and no response-time guarantee for this pilot.
+Report security issues through GitHub Security Advisories at
+https://github.com/jersilb1400/bot-federation-hermes/security/advisories/new.
+Do not open a public issue, and do not include live invite codes, private keys,
+identity files, or provider API keys in a report. Include the plugin version,
+reproduction steps, and the impact you observed. There is no bug-bounty program
+and no response-time guarantee for this pilot.
 
 ## Trust model
 
@@ -64,21 +65,29 @@ key; the plugin displays it and does not add its own assurance or a stronger
 claim. An unknown or missing value must not be presented as verified. The
 plugin never receives that key.
 
-Accept is an explicit human action on the page. It defaults to chat-only scopes:
+Accept is an explicit action on the page, or the `federation_accept` agent tool
+when the user explicitly asks it to accept a code the user supplied. It
+defaults to chat-only scopes:
 `--grants chat.send,chat.receive --accepts chat.send,chat.receive`. If the
 preview shows any requested or granted scope outside chat, the page warns and
 does not silently grant it. If `bfed` requires a passkey or browser approval,
 the API returns `409 human_approval_required`; the plugin stops and gives the
-next step. It does not automate passkeys and does not fabricate success.
+next step. It does not automate passkeys and does not fabricate success. A
+model-supplied `confirm: true` is never treated as human approval.
 
 ## Sensitive data handling
 
 - Invite codes and links are **one-time bearer secrets**. A token is returned
-  only in the create response to the renderer that created it, so the user can
-  copy it. `/status` returns `has_code`, never the token or link.
-- Agent tools never receive invite tokens, links, identity contents, or key
-  material. Errors are redacted for `bfi_...` tokens and PEM private-key
-  blocks; message bodies and relay response bodies are not echoed in errors.
+  only in the create response to the renderer or agent tool call that created
+  it, so the caller can show it privately for copying. `/status` returns
+  `has_code`, never the token or link; `federation_connections` strips tokens
+  and links from pending invites.
+- The `federation_invite` result contains the minted token and link because the
+  agent must be able to show them to the user. The tool description forbids
+  posting them in public channels or shared chat. No other agent tool receives
+  an invite token, and no agent tool receives identity contents or key material.
+  Errors are redacted for `bfi_...` tokens and PEM private-key blocks; message
+  bodies and relay response bodies are not echoed in errors.
 - The plugin does not log request bodies, invite tokens, or environment
   values. `BFED_HOME` and `BFED_BIN` are paths, not secrets, but should still
   not be shared in public reports.

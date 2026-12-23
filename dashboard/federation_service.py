@@ -5,7 +5,7 @@ dependency on ``bfed`` at import time. The verified ``bfed`` CLI is invoked as
 an argument list (never through a shell) and its JSON stdout is normalized into
 the small shapes the dashboard renders.
 
-Design rules from CONTRACT.md and FIX-BRIEF.md:
+Design rules are documented in README.md and SECURITY.md:
 
 * The service never returns or logs private keys, provider credentials, or
   invite tokens that it did not just mint.

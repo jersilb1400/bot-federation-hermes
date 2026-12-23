@@ -1,7 +1,7 @@
 /**
  * Fixture data for the real-plugin browser harness.
  *
- * These objects are shaped like the plugin API in CONTRACT.md. They are test
+ * These objects are shaped like the plugin API documented in README.md. They are test
  * data only: the browser bundle imports the actual desktop/plugin.js and talks
  * to the fake API through the same `ctx.rest` surface the real host provides.
  */

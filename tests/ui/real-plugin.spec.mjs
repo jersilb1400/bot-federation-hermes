@@ -6,10 +6,9 @@
  * Only `@hermes/plugin-sdk` is replaced with a React implementation of the SDK
  * surface plus a recorded fake `ctx.rest` API. The page is the real page.
  *
- * Run:
- *   PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright npx playwright test
+ * Run: cd tests/ui && npx playwright install chromium && npx playwright test
  *
- * The older `mockup.spec.mjs` is a static design reference, not this gate.
+ * The removed static mockup spec is not part of this package.
  */
 
 import fs from 'node:fs'

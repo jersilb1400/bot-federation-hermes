@@ -3,7 +3,7 @@
 Everything here runs offline: the CLI is replaced by an injected fake runner,
 and every identity/relay value is local fixture data. Run with:
 
-    cd ~/Code/bot-federation-hermes
+    cd "$(git rev-parse --show-toplevel)"
     python3 -m unittest discover -s tests -p 'test_federation_service.py' -v
 """
 
@@ -632,8 +632,10 @@ class TestIdentityAndStatus(ServiceTestCase):
             service = fed.FederationService(bfed_bin=str(self.bin))
         self.assertEqual(service.profile, "work")
         self.assertEqual(
-            service.identity_path,
-            str(self.base / "hermes" / "federation" / "work" / "identity.json"),
+            os.path.realpath(service.identity_path),
+            os.path.realpath(
+                str(self.base / "hermes" / "federation" / "work" / "identity.json")
+            ),
         )
         self.assertIn(
             "BFED_HOME=", service.setup_instructions()["identity"]["init_command"]

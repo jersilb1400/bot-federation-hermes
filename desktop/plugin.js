@@ -12,7 +12,8 @@
  *   - palette      Bot Federation: Open
  *   - status bar   connection-health chip (right side)
  *
- * Contract: CONTRACT.md. Theme variables only; no colour literals.
+ * See README.md and SECURITY.md for the contract. Theme variables only; no
+ * colour literals.
  */
 
 import {

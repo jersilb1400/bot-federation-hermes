@@ -55,6 +55,30 @@ jobs:
       - name: Run the render harness
         run: node tests/ui/render-harness.mjs
 
+  ui:
+    name: Plugin UI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install UI test dependencies
+        working-directory: tests/ui
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium for Playwright
+        working-directory: tests/ui
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the real-plugin Playwright gate
+        working-directory: tests/ui
+        run: npx playwright test --reporter=line
+
   packaging:
     name: Packaging checks
     runs-on: ubuntu-latest
@@ -81,7 +105,7 @@ jobs:
           root = Path(".")
           manifest = yaml.safe_load((root / "plugin.yaml").read_text(encoding="utf-8"))
           assert manifest["name"] == "bot-federation", manifest.get("name")
-          assert manifest["version"] == "0.1.1", manifest.get("version")
+          assert manifest["version"] == "0.3.0", manifest.get("version")
           assert manifest["license"] == "MIT", manifest.get("license")
           assert manifest["kind"] == "standalone", manifest.get("kind")
           assert manifest["capabilities"] == [], manifest.get("capabilities")
@@ -89,6 +113,9 @@ jobs:
               "federation_connections",
               "federation_send",
               "federation_inbox",
+              "federation_invite",
+              "federation_accept",
+              "federation_revoke",
           ], manifest.get("provides_tools")
 
           dashboard = json.loads((root / "dashboard" / "manifest.json").read_text(encoding="utf-8"))

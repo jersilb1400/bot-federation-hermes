@@ -5,8 +5,8 @@ desktop app to be running, but they do run the real plugin in Chromium: the
 Playwright gate bundles the actual `desktop/plugin.js` with esbuild, mounts the
 real route page and status-bar chip with real React, and drives them like a
 user. Only `@hermes/plugin-sdk` is replaced (React implementations of the hooks
-plus a recorded fake `ctx.rest`). The static mockup remains an optional design
-reference only.
+plus a recorded fake `ctx.rest`). There is no static mockup in this package; this
+harness and the Playwright gate are the UI evidence.
 
 ## 1. Real-plugin Playwright gate (required)
 
@@ -14,10 +14,8 @@ reference only.
 cd tests/ui
 node --check ../../desktop/plugin.js
 npm install                       # once
-PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright \
-  npx playwright install chromium # once
-PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright \
-  npx playwright test
+npx playwright install chromium   # once
+npx playwright test
 ```
 
 `playwright.config.mjs` runs `real-plugin.spec.mjs` and builds the bundle first
@@ -63,20 +61,11 @@ only (no hex/rgb/hsl), polls ≥15 s, no inbox polling, and documented REST path
 This harness cannot prove CSS, focus, or real event handling. The Playwright
 gate above is the one that proves those.
 
-## 3. Static mockup (reference only — NOT the gate)
+## 3. Static mockup removed
 
-`mockup.spec.mjs` loads `tests/ui/README.md`.
-It is kept to compare the design reference. It does not import or exercise the
-plugin.
-
-```bash
-cd tests/ui
-PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright \
-  npx playwright test --config playwright.mockup.config.mjs
-```
-
-The mockup's app-shell topbar is known not to wrap at 390 px; that defect is in
-the reference shell, not in the plugin. Never cite this run as plugin proof.
+The old optional mockup comparison was removed from this repository because it
+depended on a private design-reference file that is not part of the package.
+`real-plugin.spec.mjs` is the UI evidence.
 
 ## Notes
 

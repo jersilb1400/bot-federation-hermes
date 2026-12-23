@@ -9,8 +9,8 @@ description: >-
   page remains the human view for all of these actions; no billing is wired.
 author: Jeremy Silbernagel / Trinity One Software
 license: MIT
-# Bot Federation's public landing page. This plugin has no public repository
-# yet, so there is deliberately no GitHub homepage claim here.
+# Bot Federation's public landing page; the source lives at
+# https://github.com/jersilb1400/bot-federation-hermes
 homepage: https://bot-federation-relay.jeremy-caf.workers.dev
 requires_hermes: ">=0.23.0"
 manifest_version: 2

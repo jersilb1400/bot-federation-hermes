@@ -1,7 +1,7 @@
 /**
  * Fake plugin API for the browser harness.
  *
- * It speaks the same paths/shapes as dashboard/plugin_api.py in CONTRACT.md
+ * It speaks the same paths/shapes as dashboard/plugin_api.py documented in README.md
  * and records every call so the Playwright gate can prove that the page did
  * not accept/revoke/send without the explicit body it claims to send.
  */
